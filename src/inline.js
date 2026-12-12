@@ -27,7 +27,13 @@ export function inlineCritical(document, criticalCss, { preload = true, nonce } 
     style.setAttribute("data-critical", "");
     if (nonce) style.setAttribute("nonce", nonce);
     style.textContent = criticalCss;
-    head.insertBefore(style, head.firstChild);
+    // Keep encoding and viewport declarations ahead of potentially large CSS.
+    const earlyMetadata = Array.from(head.children).filter(
+      (element) =>
+        element.matches('meta[charset], meta[http-equiv="content-type" i], meta[name="viewport" i]'),
+    );
+    const lastMetadata = earlyMetadata[earlyMetadata.length - 1];
+    head.insertBefore(style, lastMetadata ? lastMetadata.nextSibling : head.firstChild);
   }
 
   const links = [...document.querySelectorAll('link[rel="stylesheet"]')].filter(
