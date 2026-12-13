@@ -11,6 +11,17 @@
  * `@modelcontextprotocol/sdk` is an OPTIONAL peer dependency, imported lazily.
  */
 import { critical } from "./index.js";
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+// True when Node was started with this file, also on Windows and through symlinks.
+function isMainModule() {
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+}
 
 const TOOL = {
   name: "optimize_critical_css",
@@ -89,7 +100,7 @@ async function loadSdk(subpath) {
 }
 
 // Allow `node src/mcp.js` to start a stdio server directly.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule()) {
   const { StdioServerTransport } = await loadSdk("server/stdio.js");
   const server = await createServer();
   await server.connect(new StdioServerTransport());
