@@ -53,6 +53,33 @@ describe("remote src over HTTP", { skip: noBrowser && "requires Playwright" }, (
     );
   });
 
+  test("renders with a caller's connected browser and leaves existing contexts open", async (t) => {
+    const { chromium } = await import("playwright");
+    const browserServer = await chromium.launchServer();
+    try {
+      const browser = await chromium.connect(browserServer.wsEndpoint());
+      const callerContext = await browser.newContext();
+      const callerPage = await callerContext.newPage();
+      const createContext = t.mock.method(browser, "newContext");
+      const { css } = await critical({
+        src: `http://127.0.0.1:${server.address().port}/spa-external.html`,
+        engine: "render",
+        dimensions: [
+          { width: 390, height: 844 },
+          { width: 1300, height: 900 },
+        ],
+        browser,
+      });
+
+      assert.equal(covers(css, ABOVE_FOLD).length, ABOVE_FOLD.length);
+      assert.equal(createContext.mock.callCount(), 2);
+      assert.deepEqual(browser.contexts(), [callerContext]);
+      assert.equal(await callerPage.evaluate(() => document.title), "");
+    } finally {
+      await browserServer.close();
+    }
+  });
+
   test("resolves a relative stylesheet against the remote document URL", () => {
     // bundle CSS comes only from the source loader. If the relative <link href="app.css"> were
     // looked up on local disk instead of fetched from the server, this would be 0 bytes.
@@ -62,4 +89,25 @@ describe("remote src over HTTP", { skip: noBrowser && "requires Playwright" }, (
     );
     assert.match(res.css, /\.hero/);
   });
+});
+
+test("closes the render context when opening its page fails", async (t) => {
+  const close = t.mock.fn();
+  const error = new Error("newPage failed");
+  const browser = {
+    async newContext() {
+      return {
+        close,
+        async newPage() {
+          throw error;
+        },
+      };
+    },
+  };
+
+  await assert.rejects(
+    critical({ html: "<p>test</p>", css: "p{color:red}", engine: "render", browser }),
+    error,
+  );
+  assert.equal(close.mock.callCount(), 1);
 });

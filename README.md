@@ -112,7 +112,7 @@ You can always pin the engine explicitly with `engine: "static"` or `engine: "re
 
 > The render engine uses [Playwright](https://playwright.dev), declared as an **optional** peer
 > dependency. It's imported lazily, so the static path — and the default install — never pull in
-> a browser. To use the render engine: `npm i -D playwright && npx playwright install chromium`.
+> a browser. To launch Chromium locally: `npm i -D playwright && npx playwright install chromium`.
 
 ## CLI reference
 
@@ -171,6 +171,7 @@ import { critical } from "critical";
 | `dimensions` | `Array<{width, height}>`         | —                      | Multiple render viewports; their critical sets are unioned. Overrides `width`/`height`. |
 | `timeout`    | `number`                         | `30000`                | Render-engine navigation timeout (ms).                                                  |
 | `userAgent`  | `string`                         | —                      | User agent for the render engine.                                                       |
+| `browser`    | Playwright `Browser`             | —                      | Use this browser when the render engine runs.                                           |
 
 The `inline` object accepts:
 
@@ -178,6 +179,31 @@ The `inline` object accepts:
 | --------- | --------- | ------- | ------------------------------------------------------------------------------ |
 | `preload` | `boolean` | `true`  | Insert a `<link rel="preload" as="style">` hint where each deferred sheet was. |
 | `nonce`   | `string`  | —       | Nonce to set on the injected `<style>`, for a strict `style-src` CSP.          |
+
+### Using a remote browser
+
+Pass an already connected Playwright browser to the JavaScript API. Critical creates and closes a
+fresh context for each viewport. The caller owns the connection and any existing pages.
+With a remote browser, the client needs the Playwright library but no local Chromium binary.
+
+```js
+import { chromium } from "playwright";
+import { critical } from "critical";
+
+const browser = await chromium.connect(process.env.PLAYWRIGHT_WS_ENDPOINT);
+try {
+  const { css } = await critical({ src: "https://example.com/", engine: "render", browser });
+  console.log(css);
+} finally {
+  await browser.close();
+}
+```
+
+For a Chromium DevTools Protocol endpoint, use `chromium.connectOverCDP(endpoint)` instead of
+`chromium.connect(endpoint)`. Use an HTTP(S) source that both the machine running Critical and the browser can reach.
+Critical fetches the HTML and stylesheets, and the browser navigates to the same URL. A local
+file path requires that same file on the browser host. Inline HTML can be supplied through
+`html` when the page does not need relative assets.
 
 ### The result
 
@@ -303,8 +329,9 @@ await critical({ src: "dist/index.html", engine: "render", inline: true });
 ## Requirements
 
 - **Node.js ≥ 22.13**
-- The **render engine** additionally needs `playwright` and a browser:
-  `npm i -D playwright && npx playwright install chromium`. The static engine needs neither.
+- For a local **render engine**, install Playwright and Chromium with
+  `npm i -D playwright && npx playwright install chromium`. The JavaScript API also accepts a
+  [connected browser](#using-a-remote-browser). The static engine needs neither.
 
 ## Alternatives
 

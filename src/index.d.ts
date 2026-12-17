@@ -61,7 +61,7 @@ export interface CriticalOptions {
    *   statically (fast, no browser); empty SPA shells are escalated to the render engine.
    * - `"static"` — match CSS rules against the delivered DOM. No browser needed.
    * - `"render"` — load the page in Playwright at a real viewport and measure what is painted
-   *   above the fold. Requires the optional `playwright` peer dependency.
+   *   above the fold. Launching a local browser requires the optional `playwright` peer dependency.
    * @default "auto"
    */
   engine?: CriticalEngine;
@@ -100,6 +100,28 @@ export interface CriticalOptions {
    * @default 30_000
    */
   timeout?: number;
+  /**
+   * A connected Playwright Browser for the render engine. Critical closes its own contexts.
+   * The caller owns the browser. Typed structurally so static-only installs need no Playwright.
+   */
+  browser?: {
+    newContext(options: {
+      viewport: CriticalViewport;
+      userAgent?: string;
+      deviceScaleFactor: number;
+    }): Promise<{
+      newPage(): Promise<{
+        goto(url: string, options: { waitUntil: "networkidle"; timeout: number }): Promise<unknown>;
+        setContent(
+          html: string,
+          options: { waitUntil: "networkidle"; timeout: number },
+        ): Promise<void>;
+        addStyleTag(options: { content: string }): Promise<unknown>;
+        evaluate(fn: (size: CriticalViewport) => string, size: CriticalViewport): Promise<string>;
+      }>;
+      close(): Promise<void>;
+    }>;
+  };
   /** User agent for the render engine. */
   userAgent?: string;
 }

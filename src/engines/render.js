@@ -14,14 +14,21 @@
  * @param {string} input.css       combined stylesheet text to evaluate
  * @param {string} [input.url]     URL/path the document came from (file:// or http(s))
  * @param {Array<{width:number,height:number}>} input.viewports
+ * @param {import("../index.js").CriticalOptions["browser"]} [input.browser]
  * @param {number} [input.timeout=30000]
  * @param {string} [input.userAgent]
  * @returns {Promise<{ css: string, viewports: number }>}
  */
-export async function runRender({ html, css, url, viewports, timeout = 30_000, userAgent }) {
-  const { chromium } = await loadPlaywright();
-
-  const browser = await chromium.launch({ args: ["--no-sandbox"] });
+export async function runRender({
+  html,
+  css,
+  url,
+  viewports,
+  timeout = 30_000,
+  userAgent,
+  browser: suppliedBrowser,
+}) {
+  const browser = suppliedBrowser ?? (await launchBrowser());
   try {
     const collected = [];
     for (const { width, height } of sortBySmallestFirst(viewports)) {
@@ -30,8 +37,8 @@ export async function runRender({ html, css, url, viewports, timeout = 30_000, u
         userAgent,
         deviceScaleFactor: 1,
       });
-      const page = await context.newPage();
       try {
+        const page = await context.newPage();
         // Load + run the document. Navigating to the real URL is what lets the browser fetch and
         // execute everything a user would - external/module scripts that render an SPA, relative
         // stylesheets, dynamic assets. A raw HTML string with no URL falls back to setContent,
@@ -54,13 +61,14 @@ export async function runRender({ html, css, url, viewports, timeout = 30_000, u
     // Combine across viewports; dedupe happens in the Lightning CSS finalize pass upstream.
     return { css: collected.join("\n"), viewports: viewports.length };
   } finally {
-    await browser.close();
+    if (!suppliedBrowser) await browser.close();
   }
 }
 
-async function loadPlaywright() {
+async function launchBrowser() {
+  let playwright;
   try {
-    return await import("playwright");
+    playwright = await import("playwright");
   } catch {
     throw new Error(
       "The render engine needs Playwright, which is an optional peer dependency.\n" +
@@ -68,6 +76,7 @@ async function loadPlaywright() {
         "Or pin the cheap path:  critical <dir> --engine static",
     );
   }
+  return playwright.chromium.launch({ args: ["--no-sandbox"] });
 }
 
 function sortBySmallestFirst(viewports) {
