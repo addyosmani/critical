@@ -94,6 +94,7 @@ export async function critical(options = {}) {
       viewports,
       timeout: opts.timeout,
       userAgent: opts.userAgent,
+      browser: opts.browser,
     });
     raw = r.css;
   }
