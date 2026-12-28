@@ -35,7 +35,7 @@ jobs:
       # The render engine drives a real browser; install Chromium for the SPA + vs-Beasties
       # suites. Without it those tests skip cleanly, but in CI we want them to actually run.
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: vp exec playwright install --with-deps chromium
 
       - name: Lint & format check
         run: vp check
